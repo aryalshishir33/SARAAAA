@@ -1,0 +1,197 @@
+Sub ChangeAllTextToGeorgiaFont()
+    Dim appType As String
+    
+    ' Detect which application is active
+    On Error Resume Next
+    
+    If TypeName(ActiveDocument) <> "" Then
+        appType = "WORD"
+        ChangeTextToGeorgiaWord
+    ElseIf TypeName(ActiveSheet) <> "" Then
+        appType = "EXCEL"
+        ChangeTextToGeorgiaExcel
+    ElseIf TypeName(ActivePresentation) <> "" Then
+        appType = "POWERPOINT"
+        ChangeTextToGeorgiaPowerPoint
+    Else
+        MsgBox "Please open Word, Excel, or PowerPoint document.", vbExclamation
+        Exit Sub
+    End If
+    
+    On Error GoTo 0
+End Sub
+
+' ==================== WORD ====================
+Sub ChangeTextToGeorgiaWord()
+    Dim doc As Document
+    Dim para As Paragraph
+    Dim table As table
+    Dim cell As cell
+    Dim shape As Shape
+    Dim rng As Range
+    Dim i As Long, totalItems As Long
+    
+    Set doc = ActiveDocument
+    
+    Application.ScreenUpdating = False
+    
+    ' Count total items for progress
+    totalItems = doc.Paragraphs.Count + doc.Tables.Count + doc.Shapes.Count
+    
+    ' 1. Change all paragraph text (including headers/footers)
+    For Each para In doc.Paragraphs
+        With para.Range
+            .Font.Name = "Georgia"
+        End With
+    Next para
+    
+    ' 2. Change text in headers
+    Dim section As section
+    For Each section In doc.Sections
+        With section.Headers(wdHeaderFooterPrimary).Range
+            .Font.Name = "Georgia"
+        End With
+    Next section
+    
+    ' 3. Change text in footers
+    For Each section In doc.Sections
+        With section.Footers(wdHeaderFooterPrimary).Range
+            .Font.Name = "Georgia"
+        End With
+    Next section
+    
+    ' 4. Change table text
+    For Each table In doc.Tables
+        For Each cell In table.Range.Cells
+            With cell.Range
+                .Font.Name = "Georgia"
+            End With
+        Next cell
+    Next table
+    
+    ' 5. Change text in text boxes and shapes
+    For Each shape In doc.Shapes
+        If shape.Type = msoTextBox Or shape.Type = msoOLEControlObject Then
+            If shape.TextFrame.HasText Then
+                With shape.TextFrame.TextRange
+                    .Font.Name = "Georgia"
+                End With
+            End If
+        End If
+    Next shape
+    
+    Application.ScreenUpdating = True
+    MsgBox "All text in Word document changed to Georgia font!", vbInformation
+End Sub
+
+' ==================== EXCEL ====================
+Sub ChangeTextToGeorgiaExcel()
+    Dim ws As Worksheet
+    Dim cellRange As Range
+    Dim shape As Shape
+    Dim chart As chart
+    Dim i As Long
+    
+    Application.ScreenUpdating = False
+    
+    ' 1. Change all cells in all worksheets
+    For Each ws In Worksheets
+        With ws.UsedRange
+            .Font.Name = "Georgia"
+        End With
+        
+        ' 2. Change text in shapes/text boxes
+        For Each shape In ws.Shapes
+            If shape.HasTextFrame Then
+                If shape.TextFrame.HasText Then
+                    With shape.TextFrame.TextRange
+                        .Font.Name = "Georgia"
+                    End With
+                End If
+            End If
+        Next shape
+        
+        ' 3. Change chart text
+        For Each chart In ws.ChartObjects
+            On Error Resume Next
+            With chart.chart.ChartTitle
+                .Font.Name = "Georgia"
+            End With
+            With chart.chart.Axes(xlCategory)
+                .TickLabels.Font.Name = "Georgia"
+            End With
+            With chart.chart.Axes(xlValue)
+                .TickLabels.Font.Name = "Georgia"
+            End With
+            On Error GoTo 0
+        Next chart
+    Next ws
+    
+    ' 4. Change header and footer text
+    For Each ws In Worksheets
+        With ws.PageSetup
+            .LeftHeader = .LeftHeader
+            .CenterHeader = .CenterHeader
+            .RightHeader = .RightHeader
+            .LeftFooter = .LeftFooter
+            .CenterFooter = .CenterFooter
+            .RightFooter = .RightFooter
+        End With
+    Next ws
+    
+    Application.ScreenUpdating = True
+    MsgBox "All text in Excel workbook changed to Georgia font!", vbInformation
+End Sub
+
+' ==================== POWERPOINT ====================
+Sub ChangeTextToGeorgiaPowerPoint()
+    Dim pres As Presentation
+    Dim slide As Slide
+    Dim shape As shape
+    Dim textFrame As TextFrame
+    Dim para As Paragraph
+    
+    Set pres = ActivePresentation
+    Application.ScreenUpdating = False
+    
+    ' Loop through all slides
+    For Each slide In pres.Slides
+        ' Loop through all shapes in each slide
+        For Each shape In slide.Shapes
+            ' Check if shape has text
+            If shape.HasTextFrame Then
+                Set textFrame = shape.TextFrame
+                
+                ' Change text in text frame
+                With textFrame
+                    If .HasText Then
+                        For Each para In .TextRange.Paragraphs
+                            With para.Font
+                                .Name = "Georgia"
+                            End With
+                        Next para
+                    End If
+                End With
+            End If
+            
+            ' Change text in notes (if any)
+            On Error Resume Next
+            If shape.Type = msoOLEControlObject Then
+                With shape.TextFrame.TextRange.Font
+                    .Name = "Georgia"
+                End With
+            End If
+            On Error GoTo 0
+        Next shape
+        
+        ' Change notes/speaker notes
+        On Error Resume Next
+        With slide.NotesPage.Shapes(2).TextFrame.TextRange.Font
+            .Name = "Georgia"
+        End With
+        On Error GoTo 0
+    Next slide
+    
+    Application.ScreenUpdating = True
+    MsgBox "All text in PowerPoint presentation changed to Georgia font!", vbInformation
+End Sub
